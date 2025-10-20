@@ -1,0 +1,74 @@
+services:
+  mariadb:
+    build:
+      context: ./mariadb
+      args:
+        DEBIAN_BASE: ${DEBIAN_BASE}
+        MARIADB_VERSION: ${MARIADB_VERSION}
+    restart: always
+    environment:
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - db_vol:/var/lib/mysql
+    networks:
+      - inception
+
+  wordpress:
+    build:
+      context: ./wordpress
+      args:
+        DEBIAN_BASE: ${DEBIAN_BASE}
+        PHP_VERSION: ${PHP_VERSION}
+    restart: always
+    depends_on:
+      - mariadb
+    environment:
+      WP_URL: ${WP_URL}
+      WP_TITLE: ${WP_TITLE}
+      WP_ADMIN_USER: ${WP_ADMIN_USER}
+      WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL}
+      WP_ADMIN_PASSWORD: ${WP_ADMIN_PASSWORD}
+
+    volumes:
+      - wp_vol:/var/www/html
+
+    networks:
+      - inception
+
+  nginx:
+    build:
+      context: ./nginx
+      args:
+        DEBIAN_BASE: ${DEBIAN_BASE}
+    restart: always
+    depends_on:
+      - wordpress
+    ports:
+      - "443:443"
+    volumes:
+      - wp_vol:/var/www/html:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - ./nginx/conf/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - inception
+
+networks:
+  inception:
+    driver: bridge
+
+volumes:
+  wp_vol:
+    driver: local
+    driver_opts:
+      type: none
+      device: /home/cbaey/data/wp
+      o: bind
+  db_vol:
+    driver: local
+    driver_opts:
+      type: none
+      device: /home/cbaey/data/db
+      o: bind
